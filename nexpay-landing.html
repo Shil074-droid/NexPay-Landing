@@ -1,0 +1,1337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NexPay — Trust Presence, Not QR Codes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --ink: #0A1628;
+  --ink2: #0F2040;
+  --green: #00C8D4;
+  --green-dim: rgba(0,200,212,0.12);
+  --green-glow: rgba(0,200,212,0.28);
+  --blue: #1565C0;
+  --white: #FFFFFF;
+  --off: #F0F4FF;
+  --muted: rgba(255,255,255,0.45);
+  --border: rgba(255,255,255,0.08);
+  --card: rgba(255,255,255,0.04);
+  --font-display: 'Instrument Serif', Georgia, serif;
+  --font-body: 'Space Grotesk', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+}
+
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+html { scroll-behavior: smooth; overflow-x: hidden; }
+
+body {
+  font-family: var(--font-body);
+  background: var(--ink);
+  color: var(--white);
+  overflow-x: hidden;
+  cursor: none;
+}
+
+/* ── CURSOR ── */
+.cursor {
+  position: fixed;
+  width: 10px; height: 10px;
+  background: var(--green);
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 9999;
+  transform: translate(-50%, -50%);
+  transition: transform 0.1s, width 0.3s, height 0.3s, opacity 0.3s;
+  mix-blend-mode: difference;
+}
+.cursor-ring {
+  position: fixed;
+  width: 36px; height: 36px;
+  border: 1px solid rgba(0,200,212,0.5);
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 9998;
+  transform: translate(-50%, -50%);
+  transition: transform 0.15s ease-out, width 0.3s, height 0.3s, opacity 0.3s;
+}
+.cursor.hover { width: 20px; height: 20px; }
+.cursor-ring.hover { width: 60px; height: 60px; opacity: 0.5; }
+
+/* ── NOISE OVERLAY ── */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 1000;
+  opacity: 0.4;
+}
+
+/* ── NAV ── */
+nav {
+  position: fixed; top: 0; left: 0; right: 0;
+  z-index: 900;
+  padding: 20px 48px;
+  display: flex; align-items: center; justify-content: space-between;
+  transition: background 0.4s, backdrop-filter 0.4s, padding 0.4s;
+}
+nav.scrolled {
+  background: rgba(10,22,40,0.92);
+  backdrop-filter: blur(20px);
+  padding: 14px 48px;
+  border-bottom: 1px solid var(--border);
+}
+.nav-logo {
+  font-family: var(--font-display);
+  font-size: 28px;
+  color: var(--white);
+  letter-spacing: -0.5px;
+  text-decoration: none;
+}
+.nav-logo span { color: var(--green); }
+.nav-links { display: flex; gap: 36px; }
+.nav-links a {
+  font-size: 14px; color: var(--muted);
+  text-decoration: none; font-weight: 500;
+  transition: color 0.2s; letter-spacing: 0.3px;
+}
+.nav-links a:hover { color: var(--white); }
+.nav-cta {
+  background: var(--green);
+  color: var(--ink) !important;
+  padding: 10px 22px;
+  border-radius: 100px;
+  font-weight: 600 !important;
+  font-size: 13px !important;
+  transition: transform 0.2s, box-shadow 0.2s !important;
+}
+.nav-cta:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 32px var(--green-glow);
+}
+
+/* ── HERO ── */
+.hero {
+  min-height: 100vh;
+  display: flex; flex-direction: column;
+  justify-content: center;
+  padding: 120px 80px 80px;
+  position: relative; overflow: hidden;
+}
+
+.hero-bg {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(ellipse 80% 60% at 60% 40%, rgba(21,101,192,0.1) 0%, transparent 70%),
+    radial-gradient(ellipse 50% 50% at 20% 80%, rgba(0,200,212,0.06) 0%, transparent 60%),
+    radial-gradient(ellipse 40% 40% at 80% 20%, rgba(0,200,212,0.04) 0%, transparent 60%);
+}
+
+.hero-grid {
+  position: absolute; inset: 0;
+  background-image:
+    linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
+  background-size: 80px 80px;
+  mask-image: radial-gradient(ellipse 80% 80% at 50% 50%, black 0%, transparent 80%);
+}
+
+.hero-content { position: relative; z-index: 2; max-width: 820px; }
+
+.hero-tag {
+  display: inline-flex; align-items: center; gap: 10px;
+  background: var(--green-dim);
+  border: 1px solid rgba(0,200,212,0.2);
+  border-radius: 100px;
+  padding: 6px 16px 6px 8px;
+  font-size: 12px; font-weight: 600;
+  color: var(--green); letter-spacing: 1px;
+  text-transform: uppercase;
+  margin-bottom: 40px;
+  opacity: 0; transform: translateY(20px);
+  animation: fadeUp 0.8s 0.2s forwards;
+}
+.hero-tag-dot {
+  width: 6px; height: 6px;
+  background: var(--green);
+  border-radius: 50%;
+  animation: pulse 2s infinite;
+}
+@keyframes pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(1.5); }
+}
+
+.hero h1 {
+  font-family: var(--font-display);
+  font-size: clamp(52px, 7.5vw, 96px);
+  line-height: 1.0;
+  letter-spacing: -2px;
+  margin-bottom: 32px;
+  opacity: 0; transform: translateY(30px);
+  animation: fadeUp 0.9s 0.35s forwards;
+}
+.hero h1 em {
+  font-style: italic;
+  color: var(--green);
+}
+.hero h1 .line2 {
+  display: block;
+  color: rgba(255,255,255,0.4);
+}
+
+.hero-sub {
+  font-size: 19px; font-weight: 300;
+  color: rgba(255,255,255,0.55);
+  max-width: 520px; line-height: 1.75;
+  margin-bottom: 56px;
+  opacity: 0; transform: translateY(20px);
+  animation: fadeUp 0.8s 0.5s forwards;
+}
+
+.hero-actions {
+  display: flex; gap: 16px; align-items: center;
+  opacity: 0; transform: translateY(20px);
+  animation: fadeUp 0.8s 0.65s forwards;
+}
+.btn-primary {
+  background: var(--green);
+  color: var(--ink);
+  padding: 16px 32px;
+  border-radius: 100px;
+  font-weight: 700; font-size: 15px;
+  text-decoration: none;
+  transition: transform 0.2s, box-shadow 0.3s;
+  display: inline-flex; align-items: center; gap: 10px;
+}
+.btn-primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 48px var(--green-glow);
+}
+.btn-primary svg { transition: transform 0.2s; }
+.btn-primary:hover svg { transform: translateX(4px); }
+
+.btn-ghost {
+  color: rgba(255,255,255,0.6);
+  font-size: 15px; font-weight: 500;
+  text-decoration: none;
+  display: inline-flex; align-items: center; gap: 8px;
+  transition: color 0.2s;
+  padding: 16px 8px;
+}
+.btn-ghost:hover { color: var(--white); }
+
+/* HERO DEVICE */
+.hero-device {
+  position: absolute;
+  right: 6%;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 340px;
+  opacity: 0;
+  animation: deviceIn 1.2s 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  z-index: 2;
+}
+@keyframes deviceIn {
+  from { opacity: 0; transform: translateY(-45%) scale(0.9) rotate(2deg); }
+  to { opacity: 1; transform: translateY(-50%) scale(1) rotate(0deg); }
+}
+
+.device-shell {
+  background: linear-gradient(145deg, #152C4A, #0A1E38);
+  border-radius: 28px;
+  padding: 20px;
+  border: 1px solid rgba(255,255,255,0.1);
+  box-shadow:
+    0 40px 80px rgba(0,0,0,0.6),
+    0 0 0 1px rgba(255,255,255,0.05),
+    inset 0 1px 0 rgba(255,255,255,0.08);
+  position: relative;
+}
+.device-shell::before {
+  content: '';
+  position: absolute;
+  top: -1px; left: 30%; right: 30%;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, var(--green), transparent);
+  border-radius: 2px;
+}
+
+.device-header {
+  background: linear-gradient(135deg, #1565C0, #00C8D4);
+  border-radius: 16px 16px 0 0;
+  padding: 16px 20px;
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 2px;
+}
+.device-logo {
+  font-family: var(--font-display);
+  font-size: 22px; color: white;
+  font-weight: 600;
+}
+.ble-badge {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 11px; color: rgba(255,255,255,0.8);
+  font-family: var(--font-mono);
+}
+.ble-dot {
+  width: 6px; height: 6px;
+  background: #00C8D4;
+  border-radius: 50%;
+  animation: pulse 1.5s infinite;
+}
+
+.device-screen {
+  background: #000;
+  border-radius: 0 0 4px 4px;
+  padding: 16px;
+  min-height: 200px;
+}
+
+.txn-latest {
+  background: rgba(0,200,212,0.08);
+  border: 1px solid rgba(0,200,212,0.2);
+  border-radius: 10px;
+  padding: 14px 16px;
+  margin-bottom: 10px;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.txn-amount-big {
+  font-family: var(--font-mono);
+  font-size: 24px; font-weight: 500;
+  color: var(--green);
+}
+.txn-name { font-size: 13px; color: rgba(255,255,255,0.7); margin-top: 2px; }
+
+.txn-list { display: flex; flex-direction: column; gap: 8px; }
+.txn-item {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 10px 12px;
+  background: rgba(255,255,255,0.03);
+  border-radius: 8px;
+  border: 1px solid rgba(255,255,255,0.05);
+  opacity: 0;
+  animation: txnFadeIn 0.4s forwards;
+}
+.txn-item:nth-child(1) { animation-delay: 2s; }
+.txn-item:nth-child(2) { animation-delay: 2.4s; }
+.txn-item:nth-child(3) { animation-delay: 2.8s; }
+@keyframes txnFadeIn {
+  from { opacity: 0; transform: translateX(-8px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.txn-item-name { font-size: 13px; color: rgba(255,255,255,0.6); }
+.txn-item-amt { font-family: var(--font-mono); font-size: 14px; color: white; }
+.txn-item-time { font-size: 11px; color: rgba(255,255,255,0.3); margin-top: 1px; text-align: right; }
+
+.device-speaker {
+  margin-top: 16px;
+  display: flex; justify-content: center;
+}
+.speaker-grid {
+  display: grid; grid-template-columns: repeat(8,1fr); gap: 3px;
+  width: 120px;
+}
+.speaker-dot {
+  width: 3px; height: 3px;
+  background: rgba(255,255,255,0.15);
+  border-radius: 50%;
+}
+
+/* HERO FLOATING ELEMENTS */
+.float-card {
+  position: absolute;
+  background: rgba(255,255,255,0.06);
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 16px;
+  padding: 14px 18px;
+  font-size: 13px;
+  z-index: 3;
+  opacity: 0;
+}
+.float-card-1 {
+  bottom: 15%;
+  right: 32%;
+  animation: floatIn1 0.8s 1.8s forwards, float1 4s 2.6s ease-in-out infinite;
+}
+.float-card-2 {
+  top: 25%;
+  right: 2%;
+  animation: floatIn1 0.8s 2.2s forwards, float2 5s 3s ease-in-out infinite;
+}
+@keyframes floatIn1 {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes float1 {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-8px); }
+}
+@keyframes float2 {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(6px); }
+}
+
+.float-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; }
+.float-value { color: var(--green); font-weight: 700; font-size: 15px; }
+.float-sub { color: rgba(255,255,255,0.5); font-size: 12px; margin-top: 2px; }
+
+/* ── STATS STRIP ── */
+.stats-strip {
+  padding: 0 80px;
+  position: relative;
+}
+.stats-inner {
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  gap: 0;
+}
+.stat-item {
+  padding: 48px 40px;
+  border-right: 1px solid var(--border);
+  position: relative;
+  overflow: hidden;
+  transition: background 0.3s;
+}
+.stat-item:last-child { border-right: none; }
+.stat-item:hover { background: rgba(0,200,212,0.03); }
+.stat-item::after {
+  content: '';
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--green), transparent);
+  transform: scaleX(0);
+  transition: transform 0.4s;
+}
+.stat-item:hover::after { transform: scaleX(1); }
+
+.stat-n {
+  font-family: var(--font-display);
+  font-size: 52px;
+  color: var(--white);
+  line-height: 1;
+  margin-bottom: 8px;
+}
+.stat-n em { color: var(--green); font-style: normal; }
+.stat-l { font-size: 14px; color: var(--muted); line-height: 1.4; }
+
+/* ── SECTION BASE ── */
+section {
+  padding: 120px 80px;
+  position: relative;
+}
+.section-tag {
+  font-size: 11px; letter-spacing: 3px; text-transform: uppercase;
+  color: var(--green); font-weight: 600; margin-bottom: 16px;
+  display: flex; align-items: center; gap: 10px;
+}
+.section-tag::before {
+  content: ''; width: 20px; height: 1px;
+  background: var(--green);
+}
+.section-h {
+  font-family: var(--font-display);
+  font-size: clamp(36px, 4.5vw, 60px);
+  line-height: 1.05;
+  letter-spacing: -1.5px;
+  margin-bottom: 24px;
+}
+.section-h em { font-style: italic; color: var(--green); }
+.section-sub {
+  font-size: 17px; color: var(--muted);
+  max-width: 560px; line-height: 1.75;
+  margin-bottom: 64px;
+}
+
+/* ── HOW IT WORKS ── */
+.how-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  background: var(--border);
+  border-radius: 24px;
+  overflow: hidden;
+  margin-bottom: 24px;
+}
+.how-cell {
+  background: #0F2040;
+  padding: 56px 48px;
+  position: relative;
+  overflow: hidden;
+  transition: background 0.3s;
+}
+.how-cell:hover { background: rgba(10,25,56,0.95); }
+.how-num {
+  font-family: var(--font-mono);
+  font-size: 11px; color: var(--green);
+  letter-spacing: 2px; margin-bottom: 24px;
+  opacity: 0.7;
+}
+.how-icon {
+  width: 56px; height: 56px;
+  background: var(--green-dim);
+  border: 1px solid rgba(0,200,212,0.2);
+  border-radius: 16px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 24px; margin-bottom: 24px;
+}
+.how-h {
+  font-family: var(--font-display);
+  font-size: 28px; margin-bottom: 12px;
+  letter-spacing: -0.5px; line-height: 1.15;
+}
+.how-p { font-size: 15px; color: var(--muted); line-height: 1.7; }
+.how-cell::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(0,200,212,0.3), transparent);
+  transform: scaleX(0);
+  transition: transform 0.4s;
+}
+.how-cell:hover::before { transform: scaleX(1); }
+
+/* ── PROBLEM SECTION ── */
+.problem-layout {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: 80px;
+  align-items: center;
+}
+.problem-visual {
+  position: relative;
+  height: 480px;
+}
+.qr-broken {
+  position: absolute;
+  inset: 0;
+  display: flex; align-items: center; justify-content: center;
+}
+.qr-box {
+  width: 200px; height: 200px;
+  border: 2px solid rgba(229,83,83,0.3);
+  border-radius: 8px;
+  display: grid; grid-template-columns: repeat(7,1fr); grid-template-rows: repeat(7,1fr);
+  gap: 2px; padding: 16px;
+  position: relative;
+  background: rgba(229,83,83,0.03);
+}
+.qr-box::after {
+  content: '✗';
+  position: absolute;
+  inset: 0; display: flex; align-items: center; justify-content: center;
+  font-size: 64px; color: rgba(229,83,83,0.4);
+}
+.qr-dot {
+  background: rgba(229,83,83,0.3);
+  border-radius: 1px;
+}
+
+.attack-labels {
+  position: absolute; inset: 0;
+}
+.attack-label {
+  position: absolute;
+  background: rgba(229,83,83,0.08);
+  border: 1px solid rgba(229,83,83,0.2);
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 12px;
+  color: rgba(229,83,83,0.8);
+  font-family: var(--font-mono);
+  white-space: nowrap;
+  animation: floatAttack 3s ease-in-out infinite;
+}
+.attack-label:nth-child(1) { top: 10%; left: 5%; animation-delay: 0s; }
+.attack-label:nth-child(2) { top: 10%; right: 5%; animation-delay: 1s; }
+.attack-label:nth-child(3) { bottom: 15%; left: 10%; animation-delay: 2s; }
+.attack-label:nth-child(4) { bottom: 15%; right: 5%; animation-delay: 0.5s; }
+@keyframes floatAttack {
+  0%, 100% { transform: translateY(0); opacity: 0.7; }
+  50% { transform: translateY(-5px); opacity: 1; }
+}
+
+.problem-points { display: flex; flex-direction: column; gap: 0; }
+.problem-point {
+  padding: 28px 0;
+  border-bottom: 1px solid var(--border);
+  display: flex; gap: 20px; align-items: flex-start;
+}
+.problem-point:last-child { border-bottom: none; }
+.pp-icon {
+  width: 40px; height: 40px;
+  background: rgba(229,83,83,0.08);
+  border: 1px solid rgba(229,83,83,0.15);
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px; flex-shrink: 0;
+}
+.pp-h { font-size: 16px; font-weight: 600; margin-bottom: 6px; }
+.pp-p { font-size: 14px; color: var(--muted); line-height: 1.6; }
+
+/* ── SWETA SECTION ── */
+.sweta-bg {
+  background: linear-gradient(180deg, #0A1628 0%, #0F2040 50%, #0A1628 100%);
+}
+.sweta-grid {
+  display: grid; grid-template-columns: repeat(3,1fr);
+  gap: 2px; background: var(--border);
+  border-radius: 24px; overflow: hidden;
+}
+.sweta-card {
+  background: #0F2040;
+  padding: 44px 36px;
+  position: relative; overflow: hidden;
+  transition: background 0.3s;
+}
+.sweta-card:hover { background: rgba(21,101,192,0.06); }
+.sweta-tag {
+  font-family: var(--font-mono);
+  font-size: 10px; color: var(--green);
+  letter-spacing: 2px; text-transform: uppercase;
+  margin-bottom: 20px;
+}
+.sweta-card-h {
+  font-family: var(--font-display);
+  font-size: 22px; margin-bottom: 12px;
+  letter-spacing: -0.3px;
+}
+.sweta-card-p { font-size: 14px; color: var(--muted); line-height: 1.7; }
+.sweta-glow {
+  position: absolute;
+  width: 120px; height: 120px;
+  background: radial-gradient(circle, rgba(0,200,212,0.15), transparent);
+  bottom: -40px; right: -40px;
+  border-radius: 50%;
+}
+
+/* ── VALIDATION ── */
+.validation-layout {
+  display: grid; grid-template-columns: 1.1fr 0.9fr;
+  gap: 80px; align-items: center;
+}
+.val-numbers {
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 2px; background: var(--border);
+  border-radius: 20px; overflow: hidden;
+  margin-bottom: 40px;
+}
+.val-num-cell {
+  background: #0F2040;
+  padding: 36px 28px;
+  transition: background 0.3s;
+}
+.val-num-cell:hover { background: rgba(0,200,212,0.04); }
+.vn {
+  font-family: var(--font-display);
+  font-size: 44px; color: var(--green);
+  line-height: 1; margin-bottom: 8px;
+}
+.vl { font-size: 13px; color: var(--muted); line-height: 1.4; }
+
+.quote-block {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--green);
+  border-radius: 0 16px 16px 0;
+  padding: 28px 32px;
+  margin-bottom: 20px;
+  position: relative;
+}
+.quote-text { font-family: var(--font-display); font-size: 20px; line-height: 1.5; font-style: italic; margin-bottom: 12px; }
+.quote-attr { font-size: 12px; color: var(--green); font-weight: 600; text-transform: uppercase; letter-spacing: 1px; }
+
+/* ── MARKET ── */
+.market-rings {
+  position: relative;
+  height: 360px;
+  display: flex; align-items: center; justify-content: center;
+  margin-bottom: 64px;
+}
+.ring {
+  position: absolute;
+  border-radius: 50%;
+  border: 1px solid;
+  display: flex; align-items: center; justify-content: center;
+  flex-direction: column;
+  text-align: center;
+}
+.ring-1 {
+  width: 340px; height: 340px;
+  border-color: rgba(0,200,212,0.1);
+  background: rgba(0,200,212,0.02);
+}
+.ring-2 {
+  width: 240px; height: 240px;
+  border-color: rgba(0,200,212,0.2);
+  background: rgba(0,200,212,0.04);
+}
+.ring-3 {
+  width: 140px; height: 140px;
+  border-color: rgba(0,200,212,0.5);
+  background: rgba(0,200,212,0.08);
+}
+.ring-label { font-family: var(--font-display); font-size: 18px; }
+.ring-val { font-family: var(--font-mono); font-size: 11px; color: var(--green); margin-top: 4px; letter-spacing: 1px; }
+.ring-tag {
+  position: absolute;
+  font-size: 11px; color: var(--muted);
+  text-transform: uppercase; letter-spacing: 1px;
+  font-family: var(--font-mono);
+}
+.ring-tag-1 { top: 10px; right: -80px; }
+.ring-tag-2 { bottom: 30px; right: -70px; }
+
+/* ── QUOTES SECTION ── */
+.quotes-scroll {
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+}
+.quote-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 32px;
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.3s, box-shadow 0.3s, border-color 0.3s;
+}
+.quote-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 24px 64px rgba(0,0,0,0.4);
+  border-color: rgba(0,200,212,0.2);
+}
+.quote-card::before {
+  content: '"';
+  position: absolute; top: 16px; right: 20px;
+  font-family: var(--font-display);
+  font-size: 80px; line-height: 1;
+  color: rgba(255,255,255,0.04);
+  pointer-events: none;
+}
+.qc-text { font-size: 16px; line-height: 1.65; margin-bottom: 20px; font-style: italic; color: rgba(255,255,255,0.85); }
+.qc-meta { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; color: var(--green); }
+.qc-shop { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+/* ── CTA ── */
+.cta-section {
+  padding: 120px 80px;
+  text-align: center;
+  position: relative;
+  overflow: hidden;
+}
+.cta-bg {
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse 60% 60% at 50% 50%, rgba(21,101,192,0.1) 0%, transparent 70%);
+}
+.cta-ring {
+  position: absolute;
+  border-radius: 50%;
+  border: 1px solid rgba(0,200,212,0.08);
+  left: 50%; top: 50%;
+  transform: translate(-50%, -50%);
+}
+.cta-ring:nth-child(1) { width: 400px; height: 400px; }
+.cta-ring:nth-child(2) { width: 600px; height: 600px; border-color: rgba(0,200,212,0.05); }
+.cta-ring:nth-child(3) { width: 800px; height: 800px; border-color: rgba(0,200,212,0.03); }
+
+.cta-content { position: relative; z-index: 2; max-width: 640px; margin: 0 auto; }
+.cta-h {
+  font-family: var(--font-display);
+  font-size: clamp(40px, 5vw, 68px);
+  line-height: 1.0; letter-spacing: -2px;
+  margin-bottom: 24px;
+}
+.cta-h em { font-style: italic; color: var(--green); }
+.cta-sub { font-size: 18px; color: var(--muted); margin-bottom: 48px; line-height: 1.7; }
+.cta-actions { display: flex; gap: 16px; justify-content: center; align-items: center; }
+.btn-outline {
+  color: rgba(255,255,255,0.6);
+  border: 1px solid rgba(255,255,255,0.15);
+  padding: 15px 30px;
+  border-radius: 100px;
+  font-size: 15px; font-weight: 500;
+  text-decoration: none;
+  transition: border-color 0.2s, color 0.2s;
+}
+.btn-outline:hover { border-color: var(--green); color: var(--white); }
+
+/* ── FOOTER ── */
+footer {
+  padding: 48px 80px;
+  border-top: 1px solid var(--border);
+  display: flex; justify-content: space-between; align-items: center;
+  flex-wrap: wrap; gap: 24px;
+}
+.footer-logo {
+  font-family: var(--font-display);
+  font-size: 22px; color: var(--white);
+}
+.footer-logo span { color: var(--green); }
+.footer-meta { font-size: 13px; color: var(--muted); }
+.footer-links { display: flex; gap: 24px; }
+.footer-links a { font-size: 13px; color: var(--muted); text-decoration: none; transition: color 0.2s; }
+.footer-links a:hover { color: var(--white); }
+
+/* ── REVEAL ANIMATIONS ── */
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(30px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.reveal {
+  opacity: 0;
+  transform: translateY(40px);
+  transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1), transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.reveal.visible { opacity: 1; transform: translateY(0); }
+.reveal-delay-1 { transition-delay: 0.1s; }
+.reveal-delay-2 { transition-delay: 0.2s; }
+.reveal-delay-3 { transition-delay: 0.3s; }
+.reveal-delay-4 { transition-delay: 0.4s; }
+
+/* ── TICKER ── */
+.ticker-wrap {
+  padding: 16px 0;
+  background: rgba(0,200,212,0.06);
+  border-top: 1px solid rgba(0,200,212,0.1);
+  border-bottom: 1px solid rgba(0,200,212,0.1);
+  overflow: hidden;
+  white-space: nowrap;
+}
+.ticker {
+  display: inline-flex;
+  gap: 0;
+  animation: ticker 30s linear infinite;
+}
+@keyframes ticker {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.ticker-item {
+  display: inline-flex; align-items: center; gap: 12px;
+  padding: 0 32px;
+  font-size: 13px; color: rgba(0,200,212,0.7);
+  font-family: var(--font-mono);
+  letter-spacing: 0.5px;
+}
+.ticker-sep { color: rgba(0,200,212,0.3); }
+
+@media (max-width: 960px) {
+  nav { padding: 16px 24px; }
+  .nav-links { display: none; }
+  .hero { padding: 100px 24px 60px; }
+  .hero-device { display: none; }
+  .hero h1 { font-size: 48px; }
+  .stats-strip { padding: 0 24px; }
+  .stats-inner { grid-template-columns: 1fr 1fr; }
+  section { padding: 80px 24px; }
+  .how-grid, .sweta-grid { grid-template-columns: 1fr; }
+  .problem-layout, .validation-layout { grid-template-columns: 1fr; }
+  .problem-visual { display: none; }
+  .quotes-scroll { grid-template-columns: 1fr; }
+  .cta-section { padding: 80px 24px; }
+  footer { padding: 32px 24px; flex-direction: column; align-items: flex-start; }
+}
+</style>
+</head>
+<body>
+
+<div class="cursor" id="cursor"></div>
+<div class="cursor-ring" id="cursorRing"></div>
+
+<!-- NAV -->
+<nav id="nav">
+  <a href="#" class="nav-logo">Nex<span>Pay</span></a>
+  <div class="nav-links">
+    <a href="#how">How it Works</a>
+    <a href="#problem">The Problem</a>
+    <a href="#security">Security</a>
+    <a href="#validation">Validation</a>
+    <a href="#contact" class="nav-cta">Get Early Access</a>
+  </div>
+</nav>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-bg"></div>
+  <div class="hero-grid"></div>
+
+  <div class="hero-content">
+    <div class="hero-tag">
+      <div class="hero-tag-dot"></div>
+      Now in Pilot · India
+    </div>
+    <h1>
+      Payments that<br>
+      <em>know</em> you're there.
+      <span class="line2">No QR. No fraud.</span>
+    </h1>
+    <p class="hero-sub">NexPay uses Bluetooth proximity to verify physical presence before any payment happens. Cryptographically secure. Instant. No QR code required.</p>
+    <div class="hero-actions">
+      <a href="#contact" class="btn-primary">
+        Request Early Access
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+          <path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </a>
+      <a href="#how" class="btn-ghost">
+        See how it works
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+          <path d="M8 3v10M4 9l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </a>
+    </div>
+  </div>
+
+  <!-- DEVICE MOCKUP -->
+  <div class="hero-device">
+    <div class="device-shell">
+      <div class="device-header">
+        <div class="device-logo">NexPay</div>
+        <div class="ble-badge">
+          <div class="ble-dot"></div>
+          BLE Active
+        </div>
+      </div>
+      <div class="device-screen">
+        <div class="txn-latest">
+          <div>
+            <div class="txn-amount-big">₹100</div>
+            <div class="txn-name">Received from Shil</div>
+          </div>
+          <div style="font-size:11px;color:rgba(0,200,212,0.7);font-family:var(--font-mono);">✓ Verified</div>
+        </div>
+        <div class="txn-list">
+          <div class="txn-item">
+            <div><div class="txn-item-name">Ravi</div></div>
+            <div style="text-align:right">
+              <div class="txn-item-amt">₹60</div>
+              <div class="txn-item-time">2:15 PM</div>
+            </div>
+          </div>
+          <div class="txn-item">
+            <div><div class="txn-item-name">Kapil</div></div>
+            <div style="text-align:right">
+              <div class="txn-item-amt">₹150</div>
+              <div class="txn-item-time">2:30 PM</div>
+            </div>
+          </div>
+          <div class="txn-item">
+            <div><div class="txn-item-name">Kartik</div></div>
+            <div style="text-align:right">
+              <div class="txn-item-amt">₹420</div>
+              <div class="txn-item-time">2:45 PM</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="device-speaker">
+        <div class="speaker-grid">
+          <div class="speaker-dot"></div><div class="speaker-dot"></div><div class="speaker-dot"></div><div class="speaker-dot"></div><div class="speaker-dot"></div><div class="speaker-dot"></div><div class="speaker-dot"></div><div class="speaker-dot"></div>
+          <div class="speaker-dot"></div><div class="speaker-dot"></div><div class="speaker-dot"></div><div class="speaker-dot"></div><div class="speaker-dot"></div><div class="speaker-dot"></div><div class="speaker-dot"></div><div class="speaker-dot"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FLOATING CARDS -->
+  <div class="float-card float-card-1">
+    <div class="float-label">Fraud Eliminated</div>
+    <div class="float-value">0 QR attacks</div>
+    <div class="float-sub">vs ₹1.5B lost in QR fraud</div>
+  </div>
+  <div class="float-card float-card-2">
+    <div class="float-label">Merchant Validation</div>
+    <div class="float-value">74% say yes</div>
+    <div class="float-sub">35 merchants · 2 days</div>
+  </div>
+</div>
+
+<!-- TICKER -->
+<div class="ticker-wrap">
+  <div class="ticker">
+    <span class="ticker-item">BLE Proximity Verification <span class="ticker-sep">·</span></span>
+    <span class="ticker-item">No QR Code Required <span class="ticker-sep">·</span></span>
+    <span class="ticker-item">SWETA Cryptographic Security <span class="ticker-sep">·</span></span>
+    <span class="ticker-item">UPI Compatible <span class="ticker-sep">·</span></span>
+    <span class="ticker-item">50M+ Indian Merchants <span class="ticker-sep">·</span></span>
+    <span class="ticker-item">Replay Attack Protection <span class="ticker-sep">·</span></span>
+    <span class="ticker-item">AES-256-GCM Encryption <span class="ticker-sep">·</span></span>
+    <span class="ticker-item">Ed25519 Signatures <span class="ticker-sep">·</span></span>
+    <span class="ticker-item">BLE Proximity Verification <span class="ticker-sep">·</span></span>
+    <span class="ticker-item">No QR Code Required <span class="ticker-sep">·</span></span>
+    <span class="ticker-item">SWETA Cryptographic Security <span class="ticker-sep">·</span></span>
+    <span class="ticker-item">UPI Compatible <span class="ticker-sep">·</span></span>
+    <span class="ticker-item">50M+ Indian Merchants <span class="ticker-sep">·</span></span>
+    <span class="ticker-item">Replay Attack Protection <span class="ticker-sep">·</span></span>
+    <span class="ticker-item">AES-256-GCM Encryption <span class="ticker-sep">·</span></span>
+    <span class="ticker-item">Ed25519 Signatures <span class="ticker-sep">·</span></span>
+  </div>
+</div>
+
+<!-- STATS STRIP -->
+<div class="stats-strip">
+  <div class="stats-inner">
+    <div class="stat-item reveal">
+      <div class="stat-n">₹139<em>T</em></div>
+      <div class="stat-l">Annual UPI transaction value in India</div>
+    </div>
+    <div class="stat-item reveal reveal-delay-1">
+      <div class="stat-n"><em>74</em>%</div>
+      <div class="stat-l">Merchant adoption intent in cold pilot study</div>
+    </div>
+    <div class="stat-item reveal reveal-delay-2">
+      <div class="stat-n"><em>0</em></div>
+      <div class="stat-l">QR codes needed. Payment via physical presence only</div>
+    </div>
+    <div class="stat-item reveal reveal-delay-3">
+      <div class="stat-n">50<em>M+</em></div>
+      <div class="stat-l">Indian merchants in NexPay's addressable market</div>
+    </div>
+  </div>
+</div>
+
+<!-- HOW IT WORKS -->
+<section id="how">
+  <div class="section-tag reveal">How It Works</div>
+  <h2 class="section-h reveal">Payment in <em>seconds.</em><br>Fraud in <em>zero.</em></h2>
+  <p class="section-sub reveal">NexPay replaces the QR scan with a cryptographic proximity handshake. No visual trust. No screenshots. No spoofing.</p>
+
+  <div class="how-grid reveal">
+    <div class="how-cell">
+      <div class="how-num">01 / DISCOVER</div>
+      <div class="how-icon">📡</div>
+      <div class="how-h">Walk in. Device detects you.</div>
+      <p class="how-p">The NexPay soundbox broadcasts a signed BLE signal. Your phone detects it automatically. No scanning. No opening a camera. Just walk in.</p>
+    </div>
+    <div class="how-cell">
+      <div class="how-num">02 / VERIFY</div>
+      <div class="how-icon">🔐</div>
+      <div class="how-h">Proximity is proven cryptographically.</div>
+      <p class="how-p">SWETA performs a challenge-response handshake using X25519 key exchange and Ed25519 signatures. Your physical presence is verified — not assumed.</p>
+    </div>
+    <div class="how-cell">
+      <div class="how-num">03 / PAY</div>
+      <div class="how-icon">⚡</div>
+      <div class="how-h">One tap. Payment confirmed.</div>
+      <p class="how-p">Transaction payload is encrypted with AES-256-GCM and signed. Amount confirmed. Soundbox announces instantly. Money moves on UPI rails.</p>
+    </div>
+    <div class="how-cell">
+      <div class="how-num">04 / DONE</div>
+      <div class="how-icon">✓</div>
+      <div class="how-h">No fraud possible. No QR to fake.</div>
+      <p class="how-p">There is no QR code to replace, no screenshot to fake, no VPA to mistype. The attack surface of traditional UPI payments is eliminated entirely.</p>
+    </div>
+  </div>
+</section>
+
+<!-- PROBLEM -->
+<section id="problem" style="background:rgba(10,25,56,0.5);">
+  <div class="section-tag reveal">The Problem</div>
+  <div class="problem-layout">
+    <div>
+      <h2 class="section-h reveal">QR codes are<br><em>structurally broken.</em></h2>
+      <p class="section-sub reveal">India's UPI payments depend on a piece of paper anyone can replace. The trust layer is visual, not cryptographic. That's the fundamental flaw.</p>
+
+      <div class="problem-points">
+        <div class="problem-point reveal">
+          <div class="pp-icon">🎭</div>
+          <div>
+            <div class="pp-h">QR Spoofing</div>
+            <p class="pp-p">Attackers replace merchant QR stickers with their own. Customers pay the wrong account. Merchants lose money. No one knows until it's too late.</p>
+          </div>
+        </div>
+        <div class="problem-point reveal reveal-delay-1">
+          <div class="pp-icon">📸</div>
+          <div>
+            <div class="pp-h">Fake Screenshots</div>
+            <p class="pp-p">26% of merchants in our study experienced fake payment screenshots. A photo of a "successful" payment shown at the counter. Money never moved.</p>
+          </div>
+        </div>
+        <div class="problem-point reveal reveal-delay-2">
+          <div class="pp-icon">👥</div>
+          <div>
+            <div class="pp-h">Wrong Merchant Payments</div>
+            <p class="pp-p">37% of merchants had customers accidentally pay neighboring shops. QR codes sit next to each other. Humans make mistakes. BLE proximity doesn't.</p>
+          </div>
+        </div>
+        <div class="problem-point reveal reveal-delay-3">
+          <div class="pp-icon">📱</div>
+          <div>
+            <div class="pp-h">Spoof Apps</div>
+            <p class="pp-p">Fake payment apps that simulate the UPI confirmation screen. The soundbox announces. The merchant hands over goods. No money ever left the customer's account.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="problem-visual reveal">
+      <div class="qr-broken">
+        <div>
+          <div style="text-align:center;margin-bottom:24px;">
+            <div style="font-size:13px;color:rgba(229,83,83,0.6);font-family:var(--font-mono);letter-spacing:2px;text-transform:uppercase;margin-bottom:8px;">Traditional QR Payment</div>
+          </div>
+          <div class="qr-box">
+            <div class="qr-dot"></div><div class="qr-dot"></div><div class="qr-dot"></div><div class="qr-dot"></div><div class="qr-dot"></div><div class="qr-dot"></div><div class="qr-dot"></div>
+            <div class="qr-dot"></div><div></div><div class="qr-dot"></div><div></div><div class="qr-dot"></div><div></div><div class="qr-dot"></div>
+            <div class="qr-dot"></div><div class="qr-dot"></div><div></div><div class="qr-dot"></div><div></div><div class="qr-dot"></div><div class="qr-dot"></div>
+            <div></div><div class="qr-dot"></div><div></div><div></div><div></div><div class="qr-dot"></div><div></div>
+            <div class="qr-dot"></div><div></div><div class="qr-dot"></div><div class="qr-dot"></div><div class="qr-dot"></div><div></div><div class="qr-dot"></div>
+            <div class="qr-dot"></div><div></div><div></div><div class="qr-dot"></div><div></div><div></div><div class="qr-dot"></div>
+            <div class="qr-dot"></div><div class="qr-dot"></div><div class="qr-dot"></div><div class="qr-dot"></div><div class="qr-dot"></div><div class="qr-dot"></div><div class="qr-dot"></div>
+          </div>
+        </div>
+      </div>
+      <div class="attack-labels">
+        <div class="attack-label">QR_SPOOFED</div>
+        <div class="attack-label">FAKE_SCREENSHOT</div>
+        <div class="attack-label">WRONG_MERCHANT</div>
+        <div class="attack-label">SPOOF_APP</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SWETA SECURITY -->
+<section id="security" class="sweta-bg">
+  <div class="section-tag reveal">Security Architecture</div>
+  <h2 class="section-h reveal"><em>SWETA.</em> The security<br>layer that changes everything.</h2>
+  <p class="section-sub reveal">Secure Wireless Encrypted Transaction Architecture. Every primitive is audited, open-source, and chosen for a reason.</p>
+
+  <div class="sweta-grid reveal">
+    <div class="sweta-card">
+      <div class="sweta-tag">Key Exchange</div>
+      <div class="sweta-card-h">X25519 ECDH</div>
+      <p class="sweta-card-p">Ephemeral session key derived fresh for every transaction. Session keys live in memory only and expire the moment the payment completes. No key reuse. Ever.</p>
+      <div class="sweta-glow"></div>
+    </div>
+    <div class="sweta-card">
+      <div class="sweta-tag">Signatures</div>
+      <div class="sweta-card-h">Ed25519</div>
+      <p class="sweta-card-p">Every BLE advertisement, handshake message, and payment payload is signed. Merchant identity is verified against a NexPay CA-issued certificate before any transaction begins.</p>
+      <div class="sweta-glow"></div>
+    </div>
+    <div class="sweta-card">
+      <div class="sweta-tag">Encryption</div>
+      <div class="sweta-card-h">AES-256-GCM</div>
+      <p class="sweta-card-p">All transaction metadata encrypted with authenticated encryption. Confidentiality and integrity in a single pass. No MITM attack is cryptographically feasible.</p>
+      <div class="sweta-glow"></div>
+    </div>
+    <div class="sweta-card">
+      <div class="sweta-tag">Key Derivation</div>
+      <div class="sweta-card-h">HKDF-SHA256</div>
+      <p class="sweta-card-p">Session keys derived with context binding — client ID, merchant ID, timestamp, and nonce. A captured handshake from any other session is cryptographically useless.</p>
+      <div class="sweta-glow"></div>
+    </div>
+    <div class="sweta-card">
+      <div class="sweta-tag">Proximity Defense</div>
+      <div class="sweta-card-h">RTT Relay Detection</div>
+      <p class="sweta-card-p">Round-trip timing checks catch relay attacks that RSSI alone cannot. A relay adds measurable latency. Legitimate physical proximity responds in under 5ms.</p>
+      <div class="sweta-glow"></div>
+    </div>
+    <div class="sweta-card">
+      <div class="sweta-tag">Device Trust</div>
+      <div class="sweta-card-h">Hardware Attestation</div>
+      <p class="sweta-card-p">Android Play Integrity API and iOS App Attest verify device and app integrity before any session. Rooted or modified devices cannot initiate transactions.</p>
+      <div class="sweta-glow"></div>
+    </div>
+  </div>
+</section>
+
+<!-- VALIDATION -->
+<section id="validation">
+  <div class="section-tag reveal">Market Validation</div>
+  <div class="validation-layout">
+    <div>
+      <h2 class="section-h reveal">35 merchants.<br>2 days.<br><em>Real signal.</em></h2>
+      <p class="section-sub reveal">Cold merchant interviews. Zero marketing. Prototype-stage product. The data speaks for itself.</p>
+
+      <div class="val-numbers reveal">
+        <div class="val-num-cell">
+          <div class="vn">74%</div>
+          <div class="vl">Merchant adoption intent from cold approach</div>
+        </div>
+        <div class="val-num-cell">
+          <div class="vn">100%</div>
+          <div class="vl">Re-engagement — every merchant agreed to a demo</div>
+        </div>
+        <div class="val-num-cell">
+          <div class="vn">26%</div>
+          <div class="vl">Had directly experienced UPI fraud</div>
+        </div>
+        <div class="val-num-cell">
+          <div class="vn">1,150+</div>
+          <div class="vl">Combined daily UPI transactions across 35 merchants</div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="quote-block reveal">
+        <div class="quote-text">"If it stops fake apps, I want it."</div>
+        <div class="quote-attr">Karthik · Shree Dosa Center</div>
+      </div>
+      <div class="quote-block reveal reveal-delay-1">
+        <div class="quote-text">"I need this."</div>
+        <div class="quote-attr">Vijay · Samosa King</div>
+      </div>
+      <div class="quote-block reveal reveal-delay-2">
+        <div class="quote-text">"This sounds like the future."</div>
+        <div class="quote-attr">Vikram Singh · Super Fresh Mart</div>
+      </div>
+      <div class="quote-block reveal reveal-delay-3">
+        <div class="quote-text">"Students fool me sometimes, I need this."</div>
+        <div class="quote-attr">Anushree · Momos Point</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- MORE QUOTES -->
+<section style="padding-top:0;">
+  <div class="quotes-scroll">
+    <div class="quote-card reveal">
+      <div class="qc-text">"Kids often scan the wrong board. This would fix that completely."</div>
+      <div class="qc-meta">Kamal</div>
+      <div class="qc-shop">Kamal Stores · Stationary</div>
+    </div>
+    <div class="quote-card reveal reveal-delay-1">
+      <div class="qc-text">"Stickers get ruined overtime, no need to print stickers is great."</div>
+      <div class="qc-meta">Kamlesh</div>
+      <div class="qc-shop">Fresh Veggies · Kirana</div>
+    </div>
+    <div class="quote-card reveal reveal-delay-2">
+      <div class="qc-text">"Mornings are crazy, this would help clear the rush faster."</div>
+      <div class="qc-meta">Kishore</div>
+      <div class="qc-shop">Laxmi Dairy · Kirana</div>
+    </div>
+  </div>
+</section>
+
+<!-- MARKET -->
+<section style="background:rgba(10,25,56,0.5);">
+  <div class="section-tag reveal">Market Opportunity</div>
+  <h2 class="section-h reveal" style="text-align:center;">Building on India's<br><em>₹139 Trillion</em> foundation.</h2>
+
+  <div class="market-rings reveal" style="margin:64px auto;">
+    <div class="ring ring-1">
+      <span class="ring-tag ring-tag-1" style="right:-1px;top:20%;">TAM·₹139T</span>
+      <span class="ring-tag ring-tag-2" style="right:-100px;bottom:20%;">Total UPI Value</span>
+    </div>
+    <div class="ring ring-2">
+      <span class="ring-tag" style="position:absolute;right:-30px;top:50%;transform:translateY(-50%);font-size:11px;color:rgba(0,200,212,0.6);font-family:var(--font-mono);">SAM·₹55.6T</span>
+    </div>
+    <div class="ring ring-3" style="flex-direction:column;gap:4px;">
+      <div class="ring-label" style="font-size:14px;">SOM</div>
+      <div class="ring-val">₹2.78T</div>
+    </div>
+  </div>
+
+  <div style="max-width:600px;margin:0 auto;text-align:center;" class="reveal">
+    <p style="font-size:16px;color:var(--muted);line-height:1.75;">NexPay targets proximity-based UPI transactions at physical merchant locations, estimated at 40% of all UPI volume. A 5% share of this market over 3 years represents ₹2.78 Trillion in transaction value.</p>
+  </div>
+</section>
+
+<!-- CTA -->
+<div class="cta-section" id="contact">
+  <div class="cta-bg"></div>
+  <div class="cta-ring"></div>
+  <div class="cta-ring"></div>
+  <div class="cta-ring"></div>
+
+  <div class="cta-content">
+    <div class="section-tag reveal" style="justify-content:center;">Join the Pilot</div>
+    <h2 class="cta-h reveal">Be the first.<br><em>No QR required.</em></h2>
+    <p class="cta-sub reveal">NexPay is running its first merchant pilot in India. If you're a merchant, investor, or fintech partner, we want to talk to you.</p>
+    <div class="cta-actions reveal">
+      <a href="mailto:meshramshil064@gmail.com" class="btn-primary">
+        Get Early Access
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+          <path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </a>
+      <a href="mailto:meshramshil064@gmail.com" class="btn-outline">Investor Enquiries</a>
+    </div>
+    <div class="reveal" style="margin-top:48px;display:flex;gap:32px;justify-content:center;flex-wrap:wrap;">
+      <div style="text-align:center;">
+        <div style="font-family:var(--font-display);font-size:28px;color:var(--green);">35</div>
+        <div style="font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-top:4px;">Merchants Validated</div>
+      </div>
+      <div style="text-align:center;">
+        <div style="font-family:var(--font-display);font-size:28px;color:var(--green);">100%</div>
+        <div style="font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-top:4px;">Re-engagement Rate</div>
+      </div>
+      <div style="text-align:center;">
+        <div style="font-family:var(--font-display);font-size:28px;color:var(--green);">Live</div>
+        <div style="font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-top:4px;">Production Backend</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-logo">Nex<span>Pay</span></div>
+  <div class="footer-links">
+    <a href="#how">How It Works</a>
+    <a href="#security">Security</a>
+    <a href="#validation">Validation</a>
+    <a href="mailto:meshramshil064@gmail.com">Contact</a>
+  </div>
+  <div class="footer-meta">© 2026 NexPay · Shil Meshram · meshramshil064@gmail.com · India</div>
+</footer>
+
+<script>
+// CURSOR
+const cursor = document.getElementById('cursor');
+const ring = document.getElementById('cursorRing');
+let mx = 0, my = 0, rx = 0, ry = 0;
+
+document.addEventListener('mousemove', e => {
+  mx = e.clientX; my = e.clientY;
+  cursor.style.left = mx + 'px';
+  cursor.style.top = my + 'px';
+});
+
+function animRing() {
+  rx += (mx - rx) * 0.12;
+  ry += (my - ry) * 0.12;
+  ring.style.left = rx + 'px';
+  ring.style.top = ry + 'px';
+  requestAnimationFrame(animRing);
+}
+animRing();
+
+document.querySelectorAll('a, button').forEach(el => {
+  el.addEventListener('mouseenter', () => { cursor.classList.add('hover'); ring.classList.add('hover'); });
+  el.addEventListener('mouseleave', () => { cursor.classList.remove('hover'); ring.classList.remove('hover'); });
+});
+
+// NAV SCROLL
+const nav = document.getElementById('nav');
+window.addEventListener('scroll', () => {
+  nav.classList.toggle('scrolled', window.scrollY > 40);
+});
+
+// REVEAL ON SCROLL
+const reveals = document.querySelectorAll('.reveal');
+const revealObs = new IntersectionObserver((entries) => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      e.target.classList.add('visible');
+      revealObs.unobserve(e.target);
+    }
+  });
+}, { threshold: 0.1, rootMargin: '0px 0px -60px 0px' });
+reveals.forEach(r => revealObs.observe(r));
+</script>
+</body>
+</html>
